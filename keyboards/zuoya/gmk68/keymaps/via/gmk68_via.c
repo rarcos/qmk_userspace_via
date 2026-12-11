@@ -8,6 +8,9 @@
 #include "via.h"
 #include "raw_hid.h"
 #include "gmk68_keyscan.h"
+#ifdef GMK68_BLE_ENABLE
+#    include "gmk68_ble.h"
+#endif
 #include <string.h>
 
 /* VIA custom channel 0: the GMK68's own values.
@@ -15,7 +18,10 @@
  *            but keep the saturation, which VIA's colour picker sets only
  *            together with a hue. The VIA definition's lighting menu shows it.
  *   id 2-6   key scanner counters, read-only, 4 bytes big-endian each:
- *            cycles, entries, overflows, timeouts, most keys in one cycle. */
+ *            cycles, entries, overflows, timeouts, most keys in one cycle.
+ *   id 7     Bluetooth counters (builds with GMK68_BLUETOOTH), read-only: the
+ *            first value byte picks the counter (gmk68_ble.h), the next 4
+ *            bytes return it, big-endian. */
 enum gmk68_via_value {
     id_gmk68_saturation      = 1,
     id_gmk68_keyscan_cycles  = 2,
@@ -23,9 +29,10 @@ enum gmk68_via_value {
     id_gmk68_keyscan_overflows,
     id_gmk68_keyscan_timeouts,
     id_gmk68_keyscan_max_entries,
+    id_gmk68_ble_stat,
 };
 
-#ifdef GMK68_KEYSCAN
+#if defined(GMK68_KEYSCAN) || defined(GMK68_BLE_ENABLE)
 static void put_u32(uint8_t *out, uint32_t v) {
     out[0] = (uint8_t)(v >> 24);
     out[1] = (uint8_t)(v >> 16);
@@ -57,6 +64,12 @@ void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
         const gmk68_keyscan_stats_t *st = &gmk68_keyscan_stats;
         const uint32_t               v[] = {st->cycles, st->entries, st->overflows, st->timeouts, st->max_entries};
         put_u32(value, v[*value_id - id_gmk68_keyscan_cycles]);
+        return;
+    }
+#endif
+#ifdef GMK68_BLE_ENABLE
+    if (*command_id == id_custom_get_value && *value_id == id_gmk68_ble_stat) {
+        put_u32(&value[1], gmk68_ble_stat(value[0]));
         return;
     }
 #endif
