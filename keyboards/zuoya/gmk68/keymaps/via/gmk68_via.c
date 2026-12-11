@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 /* The GMK68's VIA handlers: a keyboard value for the lighting, the key
- * scanner's counters and the bootloader command. */
+ * scanner's, Bluetooth and power counters and the bootloader command. */
 
 #include QMK_KEYBOARD_H
 #include "via.h"
@@ -10,6 +10,9 @@
 #include "gmk68_keyscan.h"
 #ifdef GMK68_BLE_ENABLE
 #    include "gmk68_ble.h"
+#endif
+#ifdef GMK68_WIRELESS_ENABLE
+#    include "gmk68_power.h"
 #endif
 #include <string.h>
 
@@ -21,7 +24,9 @@
  *            cycles, entries, overflows, timeouts, most keys in one cycle.
  *   id 7     Bluetooth counters (builds with GMK68_BLUETOOTH), read-only: the
  *            first value byte picks the counter (gmk68_ble.h), the next 4
- *            bytes return it, big-endian. */
+ *            bytes return it, big-endian.
+ *   id 8     power counters (wireless builds): battery, power saving and the
+ *            BLE host thread (gmk68_power.h), the same way as id 7. */
 enum gmk68_via_value {
     id_gmk68_saturation      = 1,
     id_gmk68_keyscan_cycles  = 2,
@@ -30,9 +35,10 @@ enum gmk68_via_value {
     id_gmk68_keyscan_timeouts,
     id_gmk68_keyscan_max_entries,
     id_gmk68_ble_stat,
+    id_gmk68_power_stat,
 };
 
-#if defined(GMK68_KEYSCAN) || defined(GMK68_BLE_ENABLE)
+#if defined(GMK68_KEYSCAN) || defined(GMK68_BLE_ENABLE) || defined(GMK68_WIRELESS_ENABLE)
 static void put_u32(uint8_t *out, uint32_t v) {
     out[0] = (uint8_t)(v >> 24);
     out[1] = (uint8_t)(v >> 16);
@@ -70,6 +76,12 @@ void via_custom_value_command_kb(uint8_t *data, uint8_t length) {
 #ifdef GMK68_BLE_ENABLE
     if (*command_id == id_custom_get_value && *value_id == id_gmk68_ble_stat) {
         put_u32(&value[1], gmk68_ble_stat(value[0]));
+        return;
+    }
+#endif
+#ifdef GMK68_WIRELESS_ENABLE
+    if (*command_id == id_custom_get_value && *value_id == id_gmk68_power_stat) {
+        put_u32(&value[1], gmk68_power_stat(value[0]));
         return;
     }
 #endif
